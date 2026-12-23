@@ -1,6 +1,8 @@
 use adw::prelude::*;
 use gtk::glib;
 
+use std::cell::Cell;
+
 const APP_ID: &str = "io.github.doubledecimal.Oblique";
 
 fn main() -> glib::ExitCode {
@@ -15,7 +17,11 @@ fn build_ui(app: &adw::Application) {
         .halign(gtk::Align::Center)
         .valign(gtk::Align::Center)
         .build();
-    button.connect_clicked(|button| button.set_label("Hello from Oblique!"));
+    let count = Cell::new(0);
+    button.connect_clicked(move |button| {
+        count.set(count.get() + 1);
+        button.set_label(&format!("Clicked {}", count.get()))
+    });
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
