@@ -1,8 +1,6 @@
 use adw::prelude::*;
 use gtk::glib;
-
-use std::cell::Cell;
-use std::rc::Rc;
+use sourceview5::prelude::*;
 
 const APP_ID: &str = "io.github.doubledecimal.Oblique";
 
@@ -13,35 +11,62 @@ fn main() -> glib::ExitCode {
 }
 
 fn build_ui(app: &adw::Application) {
-    let button = gtk::Button::builder().label("Run").build();
-    let reset = gtk::Button::builder().label("Reset").build();
+    let buffer = sourceview5::Buffer::new(None);
+    let languages = sourceview5::LanguageManager::default();
+    buffer.set_language(languages.language("python3").as_ref());
 
-    let count = Rc::new(Cell::new(0));
+    let dark = adw::StyleManager::default().is_dark();
+    let scheme_name = if dark { "Adwaita-dark" } else { "Adwaita" };
+    let schemes = sourceview5::StyleSchemeManager::default();
+    buffer.set_style_scheme(schemes.scheme(scheme_name).as_ref());
 
-    let run_count = Rc::clone(&count);
-    button.connect_clicked(move |button| {
-        run_count.set(run_count.get() + 1);
-        button.set_label(&format!("Clicked {}", run_count.get()))
-    });
-
-    let run_button = button.clone();
-    reset.connect_clicked(move |_| {
-        count.set(0);
-        run_button.set_label("Run");
-    });
-
-    let row = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(12)
-        .halign(gtk::Align::Center)
-        .valign(gtk::Align::Center)
+    let editor = sourceview5::View::builder()
+        .buffer(&buffer)
+        .monospace(true)
+        .show_line_numbers(true)
+        .auto_indent(true)
+        .insert_spaces_instead_of_tabs(true)
+        .tab_width(4)
+        .top_margin(8)
+        .bottom_margin(8)
         .build();
-    row.append(&button);
-    row.append(&reset);
+
+    let output = gtk::Label::builder()
+        .xalign(0.0)
+        .selectable(true)
+        .wrap(true)
+        .build();
+    output.add_css_class("monospace");
+
+    let run = gtk::Button::builder()
+        .icon_name("media-playback-start-symbolic")
+        .tooltip_text("Run")
+        .build();
+
+    let run_output = output.clone();
+    run.connect_clicked(move |_| {
+        let (start, end) = buffer.bounds();
+        let code = buffer.text(&start, &end, false);
+        run_output.set_label(&code);
+    });
+
+    let cell = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .margin_top(12)
+        .margin_bottom(12)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    cell.append(&editor);
+    cell.append(&output);
+
+    let header = adw::HeaderBar::new();
+    header.pack_start(&run);
 
     let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&row));
+    view.add_top_bar(&header);
+    view.set_content(Some(&cell));
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
