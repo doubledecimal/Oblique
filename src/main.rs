@@ -2,7 +2,7 @@ use std::io;
 use std::process::Command;
 
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gio, glib};
 use sourceview5::prelude::*;
 
 const APP_ID: &str = "io.github.doubledecimal.Oblique";
@@ -47,13 +47,26 @@ fn build_ui(app: &adw::Application) {
         .build();
 
     let run_output = output.clone();
-    run.connect_clicked(move |_| {
+    run.connect_clicked(move |run| {
         let (start, end) = buffer.bounds();
         let code = buffer.text(&start, &end, false);
-        match run_python(&code) {
-            Ok(text) => run_output.set_label(&text),
-            Err(error) => run_output.set_label(&format!("Could not start Python: {error}")),
-        }
+        let run = run.clone();
+        let run_output = run_output.clone();
+
+        glib::spawn_future_local(async move {
+            run.set_sensitive(false);
+            run_output.set_label("Running...");
+
+            let result = gio::spawn_blocking(move || run_python(&code))
+                .await
+                .expect("run_python should not panic");
+
+            match result {
+                Ok(text) => run_output.set_label(&text),
+                Err(error) => run_output.set_label(&format!("Could not start Python: {error}")),
+            }
+            run.set_sensitive(true);
+        });
     });
 
     let cell = gtk::Box::builder()
