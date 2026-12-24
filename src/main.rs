@@ -1,3 +1,6 @@
+use std::io;
+use std::process::Command;
+
 use adw::prelude::*;
 use gtk::glib;
 use sourceview5::prelude::*;
@@ -47,7 +50,10 @@ fn build_ui(app: &adw::Application) {
     run.connect_clicked(move |_| {
         let (start, end) = buffer.bounds();
         let code = buffer.text(&start, &end, false);
-        run_output.set_label(&code);
+        match run_python(&code) {
+            Ok(text) => run_output.set_label(&text),
+            Err(error) => run_output.set_label(&format!("Could not start Python: {error}")),
+        }
     });
 
     let cell = gtk::Box::builder()
@@ -77,4 +83,11 @@ fn build_ui(app: &adw::Application) {
         .build();
 
     window.present();
+}
+
+fn run_python(code: &str) -> io::Result<String> {
+    let result = Command::new("python3").arg("-c").arg(code).output()?;
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    Ok(format!("{stdout}{stderr}"))
 }
